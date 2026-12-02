@@ -9,7 +9,9 @@ import {
   Keyboard,
   Platform,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import dados from '../data/UF-MUNICIPIO.json';
+import { cores, raio, sombra } from '../theme';
 
 const MAX_SUGESTOES = 30;
 
@@ -125,12 +127,17 @@ const Botoes = ({ updateMapRegion, resetMapRegion, isSearching, setIsSearching, 
     return (
       <View style={styles.container} pointerEvents="box-none">
         <View style={styles.card}>
-          <Text style={styles.dica}>
-            {municipio} - {uf} · toque no mapa para analisar um ponto
-          </Text>
-          <TouchableOpacity style={styles.button} onPress={handleOutroMunicipio}>
-            <Text style={styles.buttonText}>Selecionar outro município</Text>
-          </TouchableOpacity>
+          <View style={styles.localRow}>
+            <MaterialCommunityIcons name="map-marker" size={22} color={cores.primaria} />
+            <View style={{ flex: 1, marginLeft: 8 }}>
+              <Text style={styles.localNome}>{municipio} - {uf}</Text>
+              <Text style={styles.dica}>Toque no mapa para analisar um ponto</Text>
+            </View>
+            <TouchableOpacity style={styles.botaoTrocar} onPress={handleOutroMunicipio}>
+              <MaterialCommunityIcons name="swap-horizontal" size={18} color={cores.primaria} />
+              <Text style={styles.botaoTrocarTexto}>Trocar</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     );
@@ -163,6 +170,8 @@ const Botoes = ({ updateMapRegion, resetMapRegion, isSearching, setIsSearching, 
 
         {!!erro && <Text style={styles.erro}>{erro}</Text>}
 
+        <Text style={styles.rotulo}>ONDE VOCÊ QUER ANALISAR?</Text>
+
         <View style={styles.row}>
           <TextInput
             style={[styles.input, styles.inputUf, campoAtivo === 'uf' && styles.inputAtivo]}
@@ -187,8 +196,8 @@ const Botoes = ({ updateMapRegion, resetMapRegion, isSearching, setIsSearching, 
             returnKeyType="search"
             autoCorrect={false}
           />
-          <TouchableOpacity style={styles.button} onPress={handleBuscar}>
-            <Text style={styles.buttonText}>Buscar</Text>
+          <TouchableOpacity style={styles.button} onPress={handleBuscar} accessibilityLabel="Buscar">
+            <MaterialCommunityIcons name="magnify" size={24} color={cores.branco} />
           </TouchableOpacity>
         </View>
       </View>
@@ -205,78 +214,103 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.97)',
-    borderRadius: 10,
-    padding: 10,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
+    backgroundColor: cores.branco,
+    borderRadius: raio.g,
+    padding: 14,
+    ...sombra,
+  },
+  rotulo: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: cores.textoSuave,
+    letterSpacing: 0.6,
+    marginBottom: 8,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   input: {
-    height: 44,
-    borderColor: '#bbb',
+    height: 46,
+    borderColor: cores.borda,
     borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    backgroundColor: '#fff',
-    color: '#000',
+    borderRadius: raio.p,
+    paddingHorizontal: 12,
+    backgroundColor: cores.fundo,
+    color: cores.texto,
+    fontSize: 15,
     marginRight: 8,
   },
   inputUf: {
     width: 64,
     textAlign: 'center',
+    fontWeight: 'bold',
   },
   inputMunicipio: {
     flex: 1,
   },
   inputAtivo: {
-    borderColor: '#1a3c6e',
+    borderColor: cores.primaria,
     borderWidth: 2,
+    backgroundColor: cores.branco,
   },
   suggestionsList: {
     maxHeight: 220,
-    marginBottom: 8,
-    borderColor: '#ddd',
+    marginBottom: 10,
+    borderColor: cores.borda,
     borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: raio.p,
   },
   suggestionItem: {
     paddingVertical: 12,
     paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ddd',
+    borderBottomColor: cores.borda,
   },
   suggestionText: {
-    color: '#000',
+    color: cores.texto,
     fontSize: 15,
   },
   erro: {
-    color: '#c00',
-    marginBottom: 6,
-  },
-  dica: {
-    color: '#333',
+    color: cores.vermelho,
     marginBottom: 8,
-    textAlign: 'center',
+    fontSize: 13,
   },
-  button: {
-    backgroundColor: 'rgb(250, 200, 0)',
-    height: 44,
-    paddingHorizontal: 16,
-    borderRadius: 6,
+  localRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  buttonText: {
-    color: '#1a1a1a',
+  localNome: {
     fontSize: 16,
     fontWeight: 'bold',
+    color: cores.texto,
+  },
+  dica: {
+    color: cores.textoSuave,
+    fontSize: 13,
+    marginTop: 1,
+  },
+  botaoTrocar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: cores.primaria,
+    borderRadius: raio.p,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  botaoTrocarTexto: {
+    color: cores.primaria,
+    fontWeight: 'bold',
+    marginLeft: 4,
+  },
+  button: {
+    backgroundColor: cores.primaria,
+    width: 46,
+    height: 46,
+    borderRadius: raio.p,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 

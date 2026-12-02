@@ -10,6 +10,7 @@ import {
 import dados from '../data/torres.json';
 import Botoes from './Botoes';
 import Tabela from './Tabela';
+import { cores, sombra } from '../theme';
 
 // Raio de busca de estações em volta do ponto clicado (m)
 const RAIO_BUSCA_M = 5000;
@@ -94,6 +95,7 @@ const MapaScreen = () => {
                 style={styles.map}
                 region={region}
                 onPress={handleMapPress}
+                toolbarEnabled={false}
                 customMapStyle={[
                     { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
                     { featureType: 'poi.business', elementType: 'geometry', stylers: [{ visibility: 'off' }] },
@@ -101,44 +103,54 @@ const MapaScreen = () => {
                     { featureType: 'building', elementType: 'geometry', stylers: [{ visibility: 'off' }] },
                 ]}
             >
-                {pontoClicado && (
-                    <Marker
-                        key="pontoClicado"
-                        coordinate={pontoClicado}
-                        title="Ponto analisado"
-                        anchor={{ x: 0.255, y: 0.3 }}
-                    >
-                        <Image source={require('../assets/images/pessoa.png')} style={styles.icone} />
-                    </Marker>
-                )}
-
                 {estacoes.map(est => (
                     <Marker
                         key={`est_${est.chave}`}
                         coordinate={{ latitude: est.latitude, longitude: est.longitude }}
                         title={est.entidades.join(' / ')}
-                        description={`Endereço: ${est.endereco}${est.uf ? ' - ' + est.uf : ''} | ${est.transmissores.length} transmissor(es)`}
-                        anchor={{ x: 0.255, y: 0.3 }}
+                        description={`${est.endereco}${est.uf ? ' - ' + est.uf : ''} · ${est.transmissores.length} transmissor(es)`}
+                        anchor={{ x: 0.5, y: 0.5 }}
                     >
-                        <Image source={require('../assets/images/torre-de-comunicacao.png')} style={styles.icone} />
+                        <View style={styles.marcadorTorre}>
+                            <Image source={require('../assets/images/torre-de-comunicacao.png')} style={styles.iconeTorre} />
+                        </View>
                     </Marker>
                 ))}
+
+                {pontoClicado && (
+                    <Marker
+                        key="pontoClicado"
+                        coordinate={pontoClicado}
+                        title="Ponto analisado"
+                        anchor={{ x: 0.5, y: 0.5 }}
+                    >
+                        <View style={styles.marcadorPessoa}>
+                            <Image source={require('../assets/images/pessoa.png')} style={styles.iconePessoa} />
+                        </View>
+                    </Marker>
+                )}
 
                 {pontoClicado && (
                     <Circle
                         center={pontoClicado}
                         radius={RAIO_BUSCA_M}
-                        strokeWidth={1}
-                        strokeColor="rgba(0,0,255,0.5)"
-                        fillColor="rgba(66,135,245,0.2)"
+                        strokeWidth={1.5}
+                        strokeColor="rgba(30,74,140,0.6)"
+                        fillColor="rgba(30,74,140,0.06)"
                     />
                 )}
 
                 {showCircles && renderAneis()}
             </MapView>
 
-            <View style={styles.legendWrapper}>
-                {isTableVisible && <Tabela exposicao={exposicao} totalEstacoes={estacoes.length} />}
+            <View style={styles.resultadoWrapper} pointerEvents="box-none">
+                {isTableVisible && (
+                    <Tabela
+                        exposicao={exposicao}
+                        totalEstacoes={estacoes.length}
+                        raioBuscaKm={RAIO_BUSCA_M / 1000}
+                    />
+                )}
             </View>
 
             <Botoes
@@ -154,15 +166,36 @@ const MapaScreen = () => {
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1 },
+    container: { flex: 1, backgroundColor: cores.fundo },
     map: { flex: 1 },
-    icone: { width: 30, height: 30 },
-    legendWrapper: {
+    marcadorPessoa: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: cores.primaria,
+        borderWidth: 3,
+        borderColor: cores.branco,
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...sombra,
+    },
+    iconePessoa: { width: 20, height: 20, tintColor: cores.branco },
+    marcadorTorre: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        backgroundColor: cores.branco,
+        borderWidth: 1.5,
+        borderColor: cores.primaria,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    iconeTorre: { width: 16, height: 16, tintColor: cores.primaria },
+    resultadoWrapper: {
         position: 'absolute',
-        top: 50,
-        left: 10,
-        backgroundColor: 'transparent',
-        elevation: 0,
+        top: 12,
+        left: 12,
+        right: 12,
         zIndex: 1,
     },
 });
