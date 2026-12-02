@@ -1,193 +1,192 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, TextInput, TouchableOpacity, FlatList, TouchableWithoutFeedback } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  StyleSheet,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import dados from '../data/UF-MUNICIPIO.json';
 
-// Função para remover acentos
-const removeAcentos = (texto) => {
-  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-};
+const MAX_SUGESTOES = 30;
 
-const Botoes = ({ updateMapRegion, resetMapRegion, isSearching, setIsSearching, setShowMarkers, setShowCircles}) => {
-  const [ufMunicipio, setUfMunicipio] = useState([]);
+// Remove acentos e padroniza para comparação ("Brasília " -> "BRASILIA")
+const normalizar = (texto) =>
+  (texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+
+// Pré-processa a lista de municípios uma única vez
+const MUNICIPIOS = dados.map(entry => ({
+  uf: entry.SIGLA_UF.toUpperCase(),
+  nome: entry.NOME_MUNICIPIO,
+  nomeNorm: normalizar(entry.NOME_MUNICIPIO),
+  latitude: parseFloat(entry.Latitude),
+  longitude: parseFloat(entry.Longitude),
+}));
+const UFS = Array.from(new Set(MUNICIPIOS.map(m => m.uf))).sort();
+
+const Botoes = ({ updateMapRegion, resetMapRegion, isSearching, setIsSearching, setShowMarkers, setShowCircles }) => {
   const [uf, setUf] = useState('');
   const [municipio, setMunicipio] = useState('');
-  const [ufSuggestions, setUfSuggestions] = useState([]);
-  const [municipioSuggestions, setMunicipioSuggestions] = useState([]);
+  const [campoAtivo, setCampoAtivo] = useState(null); // 'uf' | 'municipio' | null
+  const [erro, setErro] = useState('');
+  const municipioRef = useRef(null);
 
-  console.log("setShowMarkers:", setShowMarkers, setShowCircles);
+  const ufValida = UFS.includes(uf);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        // Convertendo os dados para maiúsculas
-        const data = dados.map(entry => ({
-          ...entry,
-          SIGLA_UF: entry.SIGLA_UF.toUpperCase(),
-          NOME_MUNICIPIO: entry.NOME_MUNICIPIO.toUpperCase(),
-        }));
-        setUfMunicipio(data);
-      } catch (error) {
-        console.error('Erro ao carregar dados:', error);
-      }
-    };
+  const sugestoes = useMemo(() => {
+    if (campoAtivo === 'uf') {
+      return uf ? UFS.filter(u => u.startsWith(uf)) : UFS;
+    }
+    if (campoAtivo === 'municipio' && ufValida) {
+      const busca = normalizar(municipio);
+      const daUf = MUNICIPIOS.filter(m => m.uf === uf);
+      if (!busca) return daUf.slice(0, MAX_SUGESTOES);
+      // primeiro os que começam com o texto, depois os que contêm
+      const comeca = daUf.filter(m => m.nomeNorm.startsWith(busca));
+      const contem = daUf.filter(m => !m.nomeNorm.startsWith(busca) && m.nomeNorm.includes(busca));
+      return [...comeca, ...contem].slice(0, MAX_SUGESTOES);
+    }
+    return [];
+  }, [campoAtivo, uf, municipio, ufValida]);
 
-    fetchData();
-  }, []);
+  const irPara = (mun) => {
+    Keyboard.dismiss();
+    setCampoAtivo(null);
+    setErro('');
+    setMunicipio(mun.nome);
+    updateMapRegion({
+      latitude: mun.latitude,
+      longitude: mun.longitude,
+      latitudeDelta: 0.1,
+      longitudeDelta: 0.1,
+    });
+    setShowMarkers(true);
+    setShowCircles(true);
+    setIsSearching(true);
+  };
 
   const handleUfChange = (text) => {
-    const ufText = text.toUpperCase().trim(); // Remove espaços em branco
-    setUf(ufText); // Convertendo entrada para maiúsculas
-    if (ufText.length > 0) {
-      // Sugestões de UF
-      const suggestions = ufMunicipio
-        .map(entry => entry.SIGLA_UF)
-        .filter((value, index, self) => self.indexOf(value) === index) // Remove duplicatas
-        .filter(uf => uf.startsWith(ufText));
-      setUfSuggestions(suggestions);
-
-      // Sugestões de Municípios baseadas na UF digitada
-      const municipios = ufMunicipio
-        .filter(entry => entry.SIGLA_UF === ufText)
-        .map(entry => entry.NOME_MUNICIPIO);
-      setMunicipioSuggestions(municipios);
-    } else {
-      setUfSuggestions([]);
-      setMunicipioSuggestions([]);
-    }
+    const ufTexto = text.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+    setUf(ufTexto);
+    setMunicipio(''); // trocar de UF invalida o município digitado
+    setErro('');
+    // UF completa e válida: já passa para o campo de município
+    if (UFS.includes(ufTexto)) municipioRef.current?.focus();
   };
 
-  const handleMunicipioChange = (text) => {
-    const municipioText = text.toUpperCase();
-    setMunicipio(municipioText); // Convertendo entrada para maiúsculas
-    if (municipioText.length > 0 && uf.length > 0) {
-      const normalizedMunicipioText = removeAcentos(municipioText);
-
-      // Sugestões de Municípios baseadas na UF selecionada
-      const suggestions = ufMunicipio
-        .filter(entry => entry.SIGLA_UF === uf)
-        .filter(entry => removeAcentos(entry.NOME_MUNICIPIO).startsWith(normalizedMunicipioText))
-        .map(entry => entry.NOME_MUNICIPIO);
-      setMunicipioSuggestions(suggestions);
-    } else {
-      setMunicipioSuggestions([]);
-    }
+  const selecionarUf = (sigla) => {
+    setUf(sigla);
+    setMunicipio('');
+    setErro('');
+    municipioRef.current?.focus();
   };
 
-  const handleButtonPress = () => {
-    const ufExists = ufMunicipio.some(entry => entry.SIGLA_UF === uf.toUpperCase());
-
-    if (!ufExists) {
-      console.log('UF NÃO EXISTE');
+  const handleBuscar = () => {
+    if (!ufValida) {
+      setErro('Escolha uma UF válida (ex.: DF).');
       return;
     }
+    const busca = normalizar(municipio);
+    const encontrado =
+      MUNICIPIOS.find(m => m.uf === uf && m.nomeNorm === busca) ||
+      (sugestoes.length === 1 ? sugestoes[0] : null);
 
-    const municipioNormalized = removeAcentos(municipio);
-    const municipioData = ufMunicipio.find(entry =>
-      entry.SIGLA_UF === uf.toUpperCase() &&
-      removeAcentos(entry.NOME_MUNICIPIO) === municipioNormalized
-    );
-
-    if (municipioData) {
-      console.log('MUNICÍPIO EXISTE');
-      console.log(`Latitude: ${municipioData.Latitude}, Longitude: ${municipioData.Longitude}`);
-      // Atualize a região do mapa
-      updateMapRegion({
-        latitude: parseFloat(municipioData.Latitude),
-        longitude: parseFloat(municipioData.Longitude),
-        latitudeDelta: 0.1, // Ajuste para o zoom desejado
-        longitudeDelta: 0.1, // Ajuste para o zoom desejado
-      });
-      setShowMarkers(true);
-      setShowCircles(true);
-      setIsSearching(true); // Define a busca como ativa
-    } else {
-      console.log('MUNICÍPIO NÃO EXISTE');
+    if (!encontrado) {
+      setErro(busca ? `Município não encontrado em ${uf}.` : 'Digite ou escolha um município.');
+      return;
     }
+    irPara(encontrado);
   };
 
-  const handleUfSelect = (selectedUf) => {
-    setUf(selectedUf);
-    setUfSuggestions([]);
-    // Atualizar sugestões de municípios quando a UF for selecionada
-    const municipios = ufMunicipio
-      .filter(entry => entry.SIGLA_UF === selectedUf)
-      .map(entry => entry.NOME_MUNICIPIO);
-    setMunicipioSuggestions(municipios);
+  const handleOutroMunicipio = () => {
+    setIsSearching(false);
+    resetMapRegion();
+    setUf('');
+    setMunicipio('');
+    setErro('');
+    setCampoAtivo(null);
   };
 
-  const handleSelectOtherMunicipio = () => {
-    console.log("Função funciona");
-    
-    setIsSearching(false); // Define a busca como inativa
-    resetMapRegion(); // Reseta a região do mapa
-    setUf(''); // Limpa o campo UF
-    setMunicipio(''); // Limpa o campo Município
-    setUfSuggestions([]); // Limpa as sugestões de UF
-    setMunicipioSuggestions([]); // Limpa as sugestões de Município
-  };
+  if (isSearching) {
+    return (
+      <View style={styles.container} pointerEvents="box-none">
+        <View style={styles.card}>
+          <Text style={styles.dica}>
+            {municipio} - {uf} · toque no mapa para analisar um ponto
+          </Text>
+          <TouchableOpacity style={styles.button} onPress={handleOutroMunicipio}>
+            <Text style={styles.buttonText}>Selecionar outro município</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
-    <View style={styles.container}>
-      {!isSearching && (
-        <View style={styles.inputButtonWrapper}>
-          <View style={styles.inputWrapper}>
-            <TextInput
-              style={styles.input}
-              placeholder="Digite a UF"
-              value={uf}
-              onChangeText={handleUfChange}
-            />
-            {ufSuggestions.length > 0 && (
-              <FlatList
-                data={ufSuggestions}
-                renderItem={({ item }) => (
-                  <TouchableWithoutFeedback onPress={() => handleUfSelect(item)}>
-                    <View style={styles.suggestionItem}>
-                      <Text style={styles.suggestionText}>{item}</Text>
-                    </View>
-                  </TouchableWithoutFeedback>
-                )}
-                keyExtractor={(item, index) => index.toString()}
-                style={styles.suggestionsList}
-              />
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      pointerEvents="box-none"
+    >
+      <View style={styles.card}>
+        {/* Sugestões ficam DENTRO do card (não flutuando fora dele), senão o Android
+            não registra o toque. keyboardShouldPersistTaps evita que o primeiro toque
+            só feche o teclado. */}
+        {sugestoes.length > 0 && (
+          <FlatList
+            data={sugestoes}
+            keyExtractor={(item) => (typeof item === 'string' ? item : `${item.uf}_${item.nome}`)}
+            keyboardShouldPersistTaps="handled"
+            style={styles.suggestionsList}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={styles.suggestionItem}
+                onPress={() => (typeof item === 'string' ? selecionarUf(item) : irPara(item))}
+              >
+                <Text style={styles.suggestionText}>
+                  {typeof item === 'string' ? item : item.nome}
+                </Text>
+              </TouchableOpacity>
             )}
-          </View>
-          <View style={styles.inputWrapper}>
-            <TextInput
-              style={styles.input}
-              placeholder="Digite o Município"
-              value={municipio}
-              onChangeText={handleMunicipioChange}
-            />
-            {municipioSuggestions.length > 0 && municipio.length > 0 && (
-              <FlatList
-                data={municipioSuggestions}
-                renderItem={({ item }) => (
-                  <TouchableWithoutFeedback onPress={() => setMunicipio(item)}>
-                    <View style={styles.suggestionItem}>
-                      <Text style={styles.suggestionText}>{item}</Text>
-                    </View>
-                  </TouchableWithoutFeedback>
-                )}
-                keyExtractor={(item, index) => index.toString()}
-                style={styles.suggestionsList}
-              />
-            )}
-          </View>
-          <TouchableOpacity style={styles.button} onPress={handleButtonPress}>
+          />
+        )}
+
+        {!!erro && <Text style={styles.erro}>{erro}</Text>}
+
+        <View style={styles.row}>
+          <TextInput
+            style={[styles.input, styles.inputUf, campoAtivo === 'uf' && styles.inputAtivo]}
+            placeholder="UF"
+            placeholderTextColor="#888"
+            value={uf}
+            onChangeText={handleUfChange}
+            onFocus={() => setCampoAtivo('uf')}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={2}
+          />
+          <TextInput
+            style={[styles.input, styles.inputMunicipio, campoAtivo === 'municipio' && styles.inputAtivo]}
+            placeholder={ufValida ? 'Município' : 'Escolha a UF primeiro'}
+            placeholderTextColor="#888"
+            ref={municipioRef}
+            value={municipio}
+            onChangeText={(t) => { setMunicipio(t); setErro(''); }}
+            onFocus={() => setCampoAtivo('municipio')}
+            onSubmitEditing={handleBuscar}
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+          <TouchableOpacity style={styles.button} onPress={handleBuscar}>
             <Text style={styles.buttonText}>Buscar</Text>
           </TouchableOpacity>
         </View>
-      )}
-      {isSearching && (
-        <TouchableOpacity style={styles.button} onPress={() => {
-          console.log("Botão pressionado, resetando mapa...");
-          handleSelectOtherMunicipio();
-      }}>
-          <Text style={styles.buttonText}>Selecionar Outro Município</Text>
-        </TouchableOpacity>
-      )}
-    </View>
+      </View>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -197,55 +196,81 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    padding: 20,
-    backgroundColor: 'transparent',
+    padding: 12,
   },
-  inputButtonWrapper: {
+  card: {
+    backgroundColor: 'rgba(255,255,255,0.97)',
+    borderRadius: 10,
+    padding: 10,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  inputWrapper: {
-    position: 'relative',
-    width: '35%', // Ajustei a largura para um melhor layout
   },
   input: {
-    height: 40,
-    borderColor: 'rgb(0, 0, 0)',
+    height: 44,
+    borderColor: '#bbb',
     borderWidth: 1,
-    borderRadius: 5,
+    borderRadius: 6,
     paddingHorizontal: 10,
-    backgroundColor: 'rgb(255, 255, 255)',
-    color: 'black',
+    backgroundColor: '#fff',
+    color: '#000',
+    marginRight: 8,
+  },
+  inputUf: {
+    width: 64,
+    textAlign: 'center',
+  },
+  inputMunicipio: {
+    flex: 1,
+  },
+  inputAtivo: {
+    borderColor: '#1a3c6e',
+    borderWidth: 2,
   },
   suggestionsList: {
-    position: 'absolute',
-    bottom: 40, // Ajustei a posição para exibir a lista de sugestões abaixo do input
-    left: 0,
-    right: 0,
-    backgroundColor: 'white',
-    borderColor: 'rgb(0, 0, 0)',
+    maxHeight: 220,
+    marginBottom: 8,
+    borderColor: '#ddd',
     borderWidth: 1,
-    borderRadius: 5,
-    zIndex: 1,
+    borderRadius: 6,
   },
   suggestionItem: {
-    padding: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#ddd',
   },
   suggestionText: {
-    color: 'black',
+    color: '#000',
+    fontSize: 15,
+  },
+  erro: {
+    color: '#c00',
+    marginBottom: 6,
+  },
+  dica: {
+    color: '#333',
+    marginBottom: 8,
+    textAlign: 'center',
   },
   button: {
-    backgroundColor: 'rgba(250, 200, 0, 1)',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 5,
+    backgroundColor: 'rgb(250, 200, 0)',
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 6,
     alignItems: 'center',
-    marginLeft: 10, // Espaço entre o input e o botão
+    justifyContent: 'center',
   },
   buttonText: {
-    color: 'white',
+    color: '#1a1a1a',
     fontSize: 16,
+    fontWeight: 'bold',
   },
 });
 
