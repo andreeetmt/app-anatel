@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   FlatList,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import dados from '../data/UF-MUNICIPIO.json';
@@ -34,6 +33,17 @@ const Botoes = ({ updateMapRegion, resetMapRegion, isSearching, setIsSearching, 
   const [campoAtivo, setCampoAtivo] = useState(null); // 'uf' | 'municipio' | null
   const [erro, setErro] = useState('');
   const municipioRef = useRef(null);
+  const [alturaTeclado, setAlturaTeclado] = useState(0);
+
+  // Sobe o cartão acima do teclado (Android e iOS). O KeyboardAvoidingView não
+  // funciona no Android do Expo Go 53 (tela edge-to-edge), por isso medimos o teclado.
+  useEffect(() => {
+    const evMostra = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const evEsconde = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const s1 = Keyboard.addListener(evMostra, e => setAlturaTeclado(e.endCoordinates.height));
+    const s2 = Keyboard.addListener(evEsconde, () => setAlturaTeclado(0));
+    return () => { s1.remove(); s2.remove(); };
+  }, []);
 
   const ufValida = UFS.includes(uf);
 
@@ -127,11 +137,7 @@ const Botoes = ({ updateMapRegion, resetMapRegion, isSearching, setIsSearching, 
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      pointerEvents="box-none"
-    >
+    <View style={[styles.container, { bottom: alturaTeclado }]} pointerEvents="box-none">
       <View style={styles.card}>
         {/* Sugestões ficam DENTRO do card (não flutuando fora dele), senão o Android
             não registra o toque. keyboardShouldPersistTaps evita que o primeiro toque
@@ -186,7 +192,7 @@ const Botoes = ({ updateMapRegion, resetMapRegion, isSearching, setIsSearching, 
           </TouchableOpacity>
         </View>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 };
 

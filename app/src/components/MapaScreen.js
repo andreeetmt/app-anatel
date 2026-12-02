@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Image } from 'react-native';
+import { StyleSheet, View, Image, Keyboard } from 'react-native';
 import MapView, { Marker, Circle } from 'react-native-maps';
 import {
     prepararEstacoes,
@@ -36,6 +36,7 @@ const MapaScreen = () => {
     const [isSearching, setIsSearching] = useState(false);
 
     const handleMapPress = ({ nativeEvent }) => {
+        Keyboard.dismiss(); // tocar no mapa fecha o teclado
         if (!showMarkers) return; // espera o usuário escolher um município
 
         const { coordinate } = nativeEvent;
