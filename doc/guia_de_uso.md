@@ -3,8 +3,8 @@
 1. **Clone o Repositório**  
 
     ```bash
-    git clone https://github.com/Mayrton777/Android-Anatel.git
-    cd Android-Anatel/app/
+    git clone https://github.com/andreeetmt/app-anatel.git
+    cd app-anatel/app/
     ```  
 
 2. **Instale as Dependências**  

@@ -1,5 +1,7 @@
 
-// Função para calcular o ganho da antena em dBm
+// Ganho da antena (dBi) numa direção, pelo diagrama da ITU-R M.2101.
+// AINDA NÃO USADO no cálculo: a base atual (torres.json) não tem azimute/tilt reais.
+// Quando tiver, pode ser aplicado em prepararTransmissor/exposicaoNoPonto (funcoes.js).
 // Baseada em ITU-R M.2101-0, Seção 5.1, Tabela 3
 //
 // Parâmetros:

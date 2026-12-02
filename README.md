@@ -84,6 +84,32 @@ npx expo start --tunnel
 
 ---
 
+# Modelo de cálculo
+
+O cálculo fica em `app/src/utils/funcoes.js`:
+
+- **EIRP** de cada transmissor: `Ptx (dBm) + Ganho (dBi)`, convertida para W.
+- **Limite** (`calc_slim.js`, ICNIRP 1998 / Res. Anatel 700/2018, público em geral): 2 W/m² abaixo de 400 MHz, `f/200` entre 400 MHz e 2 GHz e 10 W/m² acima de 2 GHz.
+- **Exposição no ponto clicado**: `TER = Σ EIRPᵢ / (4π·dᵢ²·Slimᵢ)`, somando as estações num raio de 5 km. dᵢ é a distância real de cada antena até o ponto (3D quando `AlturaAntena` existe na base, com a pessoa a 1,5 m do chão).
+- **Anéis coloridos**: calculados para cada estação, só com os transmissores dela. O raio de cada anel é a distância em que a TER cai até o limite inferior da faixa: `r = √(Σ EIRP/Slim / (4π·TER))`.
+
+Limitações conhecidas (a estimativa é conservadora): espaço livre e campo distante, sem reflexão no solo e sem diagrama de radiação da antena (`gaussiano.js` está pronto, mas só faz sentido com azimute e tilt reais na base).
+
+---
+
+# Base de dados (`torres.json`)
+
+O arquivo é gerado a partir da base de licenciamento da Anatel:
+
+```bash
+python scripts/gerar_torres.py caminho/da/base.csv            # Brasil inteiro
+python scripts/gerar_torres.py caminho/da/base.csv --uf DF    # só uma UF
+```
+
+O script mantém os valores reais de potência, ganho, azimute e altura, remove linhas duplicadas e informa o que foi descartado.
+
+---
+
 # Licença
 
 Este projeto foi desenvolvido para a Agência Nacional de Telecomunicações e conta com o trabalho de diversos estagiários.
